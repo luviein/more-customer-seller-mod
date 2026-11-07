@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using HarmonyLib;
 using UnityEngine;
 
 namespace MoreCustomers
@@ -8,7 +7,6 @@ namespace MoreCustomers
     public class ModEntry : IMod
     {
         internal static ModLog log;
-        internal static ModConfig config;
         internal static ConfigEntry<int> extraBuyers;
         internal static ConfigEntry<int> extraSellers;
 
@@ -18,7 +16,7 @@ namespace MoreCustomers
         {
             log = new ModLog(manifest);
 
-            config = ModConfig.For("more_customers");
+            ModConfig config = ModHelper.GetConfig(manifest.ID);
 
             extraBuyers = config.Define(
                 "extra_buyers", 3, "Spawns",
@@ -37,6 +35,9 @@ namespace MoreCustomers
 
         public void OnEnable()
         {
+            // Official hook: runs late in the game's daily customer generation
+            ModHook.OnGenerateCustomerLate += ExtraVisitors.OnGenerateCustomers;
+
             uiObject = new GameObject("MoreCustomersUI");
             UnityEngine.Object.DontDestroyOnLoad(uiObject);
             uiObject.AddComponent<SettingsWindow>();
@@ -48,6 +49,8 @@ namespace MoreCustomers
 
         public void OnDisable()
         {
+            ModHook.OnGenerateCustomerLate -= ExtraVisitors.OnGenerateCustomers;
+
             if (uiObject != null)
             {
                 UnityEngine.Object.Destroy(uiObject);
@@ -115,11 +118,10 @@ namespace MoreCustomers
         }
     }
 
-    // Adds extra buyers and sellers after the game picks the day's normal customers
-    [HarmonyPatch(typeof(StoreClientManager), nameof(StoreClientManager.HandleNormalClient))]
-    public static class ExtraVisitorsPatch
+    // Adds extra buyers and sellers during the game's daily customer generation
+    public static class ExtraVisitors
     {
-        static void Postfix(StoreClientManager __instance)
+        public static void OnGenerateCustomers(StoreClientManager manager)
         {
             // Leave the story intro (first 13 days) as the devs intended
             if (!PlayerStore.Instance.skipIntro && StoreStation.Instance.dayCounter <= 13)
@@ -127,8 +129,8 @@ namespace MoreCustomers
                 return;
             }
 
-            int buyers = AddBuyers(__instance, Mathf.Clamp(ModEntry.extraBuyers.Value, 0, 10));
-            int sellers = AddSellers(__instance, Mathf.Clamp(ModEntry.extraSellers.Value, 0, 10));
+            int buyers = AddBuyers(manager, Mathf.Clamp(ModEntry.extraBuyers.Value, 0, 10));
+            int sellers = AddSellers(manager, Mathf.Clamp(ModEntry.extraSellers.Value, 0, 10));
 
             ModEntry.log?.Log("Extra buyers added today: " + buyers
                 + " | Extra sellers added today: " + sellers);
@@ -216,10 +218,15 @@ namespace MoreCustomers
             return added;
         }
 
-        // Adds the client unless they're null or already coming today
+        // Respect cross-day cooldowns as well as today's duplicate check.
         static bool TryAdd(StoreClientManager manager, StoreClient client)
         {
             if (client == null)
+            {
+                return false;
+            }
+
+            if (!StoreClientManager.IsClientValid(client))
             {
                 return false;
             }
@@ -231,8 +238,9 @@ namespace MoreCustomers
                 return false;
             }
 
+            int countBefore = manager.clientStack.Count;
             manager.AddClient(client);
-            return true;
+            return manager.clientStack.Count > countBefore;
         }
     }
 }

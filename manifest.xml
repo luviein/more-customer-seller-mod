@@ -3,7 +3,7 @@
   <ID>more_customers</ID>
   <Name>More customers and sellers</Name>
   <Author>Luviein</Author>
-  <ModVersion>1.0</ModVersion>
+  <ModVersion>1.3</ModVersion>
   <Description>Increase spawn rate of customers/buyers</Description>
   <GameVersions>
     <Version>0.46D</Version>

@@ -33,19 +33,25 @@ I found the customer logic by decompiling the game's `Assembly-CSharp.dll` with 
 
 | What | How |
 |---|---|
-| Where it hooks in | One Harmony **postfix** on `StoreClientManager.HandleNormalClient()`, which runs right after the game picks the day's normal customers |
+| Where it hooks in | The game's official `ModHook.OnGenerateCustomerLate` hook, which hands over the `StoreClientManager` after the day's normal customers are picked. No Harmony patches, so it's less likely to break when the game updates |
+| Labelled visitors | Customers added from the hook are tagged as coming from this mod, so the conversation recorder shows "From More customers and sellers" |
 | Extra buyers | First a buyer matched to your most-stocked item type (`PickShopperClient()`), then customers from the game's general pool filtered with `IsClientBuying()`, preferring pure buyers |
 | Extra sellers | First the game's dedicated seller list (`PickSupplierClient()`), then the general pool filtered with `IsClientSelling()`, preferring pure sellers |
 | No duplicates | A visitor already coming that day is skipped, since the game removes duplicates anyway |
-| Settings | Two `ConfigEntry<int>` values registered with the game's `ModConfig` API (range 0–10), saved automatically |
+| Settings | Two `ConfigEntry<int>` values registered with the game's `ModConfig` API (range 0-10), saved automatically |
 | F7 window | A small Unity IMGUI window drawn by a `MonoBehaviour`, scaled to the screen resolution |
 
-**What I learned along the way:** my first version raised the game's daily customer count (`GetNormalCustomerCount()`), but testing showed the game fills those extra spots with random visitors, and most turned out to be sellers. Filtering by `IsClientBuying()` / `IsClientSelling()` gives players the mix they actually asked for.
+**What I learned along the way:**
+- My first version raised the game's daily customer count (`GetNormalCustomerCount()`), but testing showed the game fills those extra spots with random visitors, and most turned out to be sellers. Filtering by `IsClientBuying()` / `IsClientSelling()` gives players the mix they actually asked for.
+- Versions 1.0 and 1.1 used Harmony patches. The official modding guide recommends hook points instead, since they're faster and survive game updates better, so 1.2 switched to `OnGenerateCustomerLate`.
 
-**Possible conflicts:** other mods that patch `HandleNormalClient`.
+**Possible conflicts:** none known. Other mods that also add customers will stack with this one.
 
 ## Changelog
 
+- **1.3**: Extra buyers and sellers respect cross-day customer cooldowns. Visitors rejected by the game no longer count toward the extra visitor total.
+
+- **1.2**: Uses the game's official customer hook instead of a Harmony patch. Extra visitors are labelled in the conversation recorder.
 - **1.1**: The customers slider is now an "Extra buyers" slider that only adds buyers. Extra sellers reach the slider number more reliably.
 - **1.0**: First release.
 
@@ -69,7 +75,6 @@ If your project is somewhere else, change `GameDir` in `more_customers.csproj` t
 
 - Made by **Luviein**
 - Built with the official [Probably Stolen modding guide](https://github.com/dragonpan2/probably-stolen-modding)
-- Uses [Harmony](https://github.com/pardeike/Harmony), which ships with the game
 
 ## License
 
